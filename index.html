@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фруктові збіги — лабораторна робота 10</title>
+<style>
+:root { color-scheme: light; --ink: #24392f; --green: #2d654c; --paper: #faf8f0; --line: #dce3d8; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+main { max-width: 980px; margin: auto; padding: 36px 20px 28px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .17em; font-size: 11px; font-weight: 700; color: #687b69; margin: 0 0 12px; }
+header { max-width: 700px; margin-bottom: 24px; }
+h1 { margin: 0 0 12px; font-size: clamp(32px, 6vw, 54px); line-height: 1.08; letter-spacing: -.04em; }
+.lead { max-width: 620px; color: #657366; line-height: 1.7; margin: 0; }
+.meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; font-size: 14px; }
+#player { overflow-wrap: anywhere; max-width: 100%; }
+.progress { display: flex; gap: 7px; }
+.step { width: 28px; height: 5px; background: #dce4d7; border-radius: 10px; }
+.step.done { background: var(--green); }
+.board { padding: 20px; background: #eef1e7; border: 1px solid var(--line); border-radius: 24px; }
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.column { min-width: 0; }
+.column-label { margin: 0 0 12px; text-align: center; font-size: 12px; font-weight: 700; color: #687866; }
+.stack { display: grid; gap: 12px; }
+.card { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 9px; overflow: hidden; background: #fffefa; border: 2px solid transparent; border-radius: 16px; cursor: pointer; transition: border-color .18s, transform .18s, box-shadow .18s; }
+.card:hover { transform: translateY(-2px); border-color: #a6bd9f; }
+.card[aria-pressed="true"] { border-color: var(--green); box-shadow: 0 0 0 3px #2d654c18; }
+.card[aria-pressed="true"]::after { content: '✓'; position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; display: grid; place-items: center; background: var(--green); color: white; border-radius: 50%; font-size: 15px; font-weight: 700; }
+.card:disabled { cursor: default; }
+.art { display: block; width: 100%; height: 100%; border-radius: 9px; background-image: url('assets/fruits.png'); background-size: 200% 200%; background-position: var(--position); background-repeat: no-repeat; }
+.art.portrait { background-image: url('assets/portrait.png'); background-size: contain; background-position: center; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.action { border: 0; border-radius: 12px; padding: 13px 20px; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.primary { background: var(--green); color: white; }
+.secondary { background: #e7ecdf; color: var(--ink); }
+.action:disabled { opacity: .5; cursor: default; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #ad7928; outline-offset: 4px; }
+#status { min-height: 3.4em; margin: 16px 0 0; font-size: 14px; line-height: 1.65; }
+#status.error { color: #9d452a; }
+#status.success { color: var(--green); font-weight: 600; }
+.board.solved { border-color: #719c71; background: #e8f0df; }
+details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; color: #657366; font-size: 13px; line-height: 1.7; }
+summary { width: fit-content; cursor: pointer; color: var(--ink); font-weight: 600; }
+details p { max-width: 700px; }
+footer { margin-top: 24px; color: #7a8777; font-size: 11px; }
+@media (max-width: 540px) { main { padding: 24px 12px; } .board { padding: 12px 8px; border-radius: 18px; } .columns { gap: 8px; } .stack { gap: 8px; } .card { padding: 4px; aspect-ratio: 1; border-radius: 12px; } .column-label { font-size: 10px; } .card[aria-pressed="true"]::after { width: 19px; height: 19px; font-size: 12px; right: 4px; top: 4px; } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="eyebrow">Лабораторна робота 10 · JavaScript і CSS3</p>
+<h1>Фруктові збіги</h1>
+<p class="lead">Знайди однакову картинку в кожному з трьох стовпців. Обери по одній картці та перевір свій вибір.</p>
+</header>
+<div class="meta"><span id="player">Гравець</span><span id="round">Раунд 1 із 3</span><div class="progress" aria-hidden="true"><span class="step"></span><span class="step"></span><span class="step"></span></div></div>
+<div class="board" id="board"><div class="columns" id="columns"></div></div>
+<div class="controls"><button type="button" class="action primary" id="check">Перевірити вибір</button><button type="button" class="action primary" id="next" hidden>Наступний раунд</button><button type="button" class="action secondary" id="reset">Почати спочатку</button></div>
+<p id="status" role="status" aria-live="polite">Обери однакові картинки у трьох стовпцях.</p>
+<details><summary>Як грати</summary><p>У кожному стовпці є однаковий набір із трьох картинок, але вони розташовані в різному порядку. Вибери будь-яку картинку в першому стовпці та знайди таку саму в решті двох. Натисни «Перевірити вибір». Якщо картинки різні, можна змінити вибір і спробувати знову. Заверши всі три раунди.</p><p>Картинки в одному стовпці не повторюються. Портрет — звичайна картка, яка порівнюється за тими самими правилами, що й фрукти. Випадково змінюється тільки розташування карток; результат залежить від твого вибору.</p></details>
+<footer>Навчальна адаптація завдання на зіставлення зображень.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const symbols = [
+  { id: 'apple', name: 'Яблуко', position: '0% 0%' },
+  { id: 'orange', name: 'Апельсин', position: '100% 0%' },
+  { id: 'pear', name: 'Груша', position: '0% 100%' },
+  { id: 'lemon', name: 'Лимон', position: '100% 100%' },
+  { id: 'portrait', name: 'Портрет', position: 'center' }
+];
+let round = 0;
+let completed = false;
+let choices = [null, null, null];
+let sets = [];
+function askName() {
+  while (true) {
+    const value = prompt('Введи ім’я (від 1 до 30 символів):');
+    if (value === null) return 'Гравець';
+    const name = value.trim();
+    if (name.length >= 1 && name.length <= 30 && /\p{L}/u.test(name)) return name;
+    alert('Ім’я має містити від 1 до 30 символів і хоча б одну літеру.');
+  }
+}
+function shuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function message(text, type = '') {
+  $('status').textContent = text;
+  $('status').className = type;
+}
+function renderRound() {
+  completed = false;
+  choices = [null, null, null];
+  $('columns').replaceChildren();
+  $('board').classList.remove('solved');
+  $('round').textContent = `Раунд ${round + 1} із 3`;
+  $('check').hidden = false;
+  $('check').disabled = false;
+  $('next').hidden = true;
+  for (let column = 0; column < 3; column++) {
+    const section = document.createElement('section');
+    section.className = 'column';
+    const label = document.createElement('h2');
+    label.className = 'column-label';
+    label.textContent = `Стовпець ${column + 1}`;
+    const stack = document.createElement('div');
+    stack.className = 'stack';
+    for (const symbol of shuffle(sets[round])) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'card';
+      button.setAttribute('aria-label', `${symbol.name}, стовпець ${column + 1}`);
+      button.setAttribute('aria-pressed', 'false');
+      button.dataset.column = column;
+      button.dataset.symbol = symbol.id;
+      const art = document.createElement('span');
+      art.className = 'art' + (symbol.id === 'portrait' ? ' portrait' : '');
+      art.style.setProperty('--position', symbol.position);
+      art.setAttribute('aria-hidden', 'true');
+      button.append(art);
+      button.addEventListener('click', () => {
+        if (completed) return;
+        choices[column] = symbol.id;
+        for (const sibling of stack.children) sibling.setAttribute('aria-pressed', String(sibling === button));
+        message('Коли вибереш по одній картці в кожному стовпці, перевір результат.');
+      });
+      stack.append(button);
+    }
+    section.append(label, stack);
+    $('columns').append(section);
+  }
+  message('Обери однакові картинки у трьох стовпцях.');
+}
+function start() {
+  round = 0;
+  const fruit = shuffle(symbols.slice(0, 4));
+  sets = [fruit.slice(0, 3), [symbols[4], ...fruit.slice(0, 2)], shuffle(symbols).slice(0, 3)];
+  document.querySelectorAll('.step').forEach(step => step.classList.remove('done'));
+  renderRound();
+}
+$('check').addEventListener('click', () => {
+  if (completed) return;
+  if (choices.some(choice => choice === null)) {
+    message('Спочатку вибери по одній картці в кожному з трьох стовпців.', 'error');
+    return;
+  }
+  if (!choices.every(choice => choice === choices[0])) {
+    message('Картинки різні. Знайди однакову в кожному стовпці та спробуй ще раз.', 'error');
+    return;
+  }
+  completed = true;
+  $('board').classList.add('solved');
+  document.querySelectorAll('.step')[round].classList.add('done');
+  $('check').hidden = true;
+  document.querySelectorAll('.card').forEach(card => { card.disabled = true; });
+  if (round < 2) {
+    $('next').hidden = false;
+    message('Збіг знайдено. Можна перейти до наступного раунду.', 'success');
+  } else {
+    message('Усі три раунди завершено. У кожному знайдено однакові картинки.', 'success');
+  }
+});
+$('next').addEventListener('click', () => {
+  if (!completed || round >= 2) return;
+  round++;
+  renderRound();
+});
+$('reset').addEventListener('click', start);
+$('player').textContent = askName();
+start();
+</script>
+</body>
+</html>
